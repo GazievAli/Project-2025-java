@@ -1,4 +1,5 @@
 import ru.mirea.magic.card.CreatureCard;
+import ru.mirea.magic.card.ManaCost;
 import ru.mirea.magic.gamelogic.GameEngine;
 
 import javax.imageio.IIOException;
@@ -18,10 +19,30 @@ class GameEngineImpl implements GameEngine {
         try {
             List<String> lines = Files.readAllLines(Paths.get(pathToCardFile), StandardCharsets.UTF_8);
             HashMap<String, String> cardAttributes = new HashMap<>();
+            List<String> nameAttr = {
+                    "cardName",
+                    "cardMana",
+                    "cardType",
+                    "cardAbilities",
+                    "cardText",
+                    "cardForce",
+                    "cardSet"
+            };
 
             for (int i = 0; i < lines.toArray().length; i++) {
                 if (i < 4) {
-                    cardAttributes.put(CardName);
+                    cardAttributes.put(String(nameAttr[i]), String(lines[i]));
+                    if (i == 2) {
+                        List<String> mana = String(lines[i]).replace("{", "").replace("}", "").toCharArray();
+                        for (int i = 0; i <= mana.toArray().length; i++) {
+                            if (mana[i].isDigit()) {
+
+                                mana[i].Character.digit(символ, Character.MAX_RADIX);
+                            } else {
+
+                            }
+                        }
+                    }
                 }
                 if (i == 3) {
                     if (String(lines[i]).split()[0] == "[") {
@@ -34,7 +55,7 @@ class GameEngineImpl implements GameEngine {
                 }
                 if (i > 3) {
 
-                }ashMap<Integer, String> passportsAndNames = new HashMap<>();
+                }
             }
 
             return lines.toArray(new String[0]);
