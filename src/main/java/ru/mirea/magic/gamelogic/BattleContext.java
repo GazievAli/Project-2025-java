@@ -3,7 +3,6 @@ package ru.mirea.magic.gamelogic;
 import ru.mirea.magic.card.Attacker;
 import ru.mirea.magic.card.Blocker;
 import ru.mirea.magic.card.CreatureCard;
-import ru.mirea.magic.card.Damagable;
 
 import java.util.List;
 
@@ -24,7 +23,7 @@ public interface BattleContext {
      * @param attacker атакующая в этой фазе карта
      * @param target получающая в этой фазе урон карта
      */
-    void dealDamagePhase(Attacker attacker, Damagable target);
+    void dealDamagePhase(Attacker attacker, CreatureCard target);
 
     /**
      * Фаза блокирования урона от атакуемой карты.
