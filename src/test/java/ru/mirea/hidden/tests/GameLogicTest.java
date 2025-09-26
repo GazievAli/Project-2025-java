@@ -25,7 +25,7 @@ import ru.mirea.magic.gamelogic.GameEngine;
 public class GameLogicTest {
     private static String userSubfolder;
 
-    private final String[] requiredImplements = new String[]{"GameEngineImpl", "BattleSystemImpl", "BattleContextImpl"};
+    private final String[] requiredImplements = new String[]{"GameEngineImpl", "BattleSystemImpl", "BattleContextImpl.java"};
 
     @BeforeAll
     @DisplayName("Получаем пользовательский пакет внутри ru.mirea.magic")
@@ -85,7 +85,7 @@ public class GameLogicTest {
     @Order(3)
     @DisplayName("Тестирование контекста битвы")
     void battleContextTest() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException, FileNotFoundException {
-        BattleContext battleContext = (BattleContext) ReflectionTestUtils.getClass("magic." + userSubfolder, "BattleContextImpl").getDeclaredConstructor().newInstance();
+        BattleContext battleContext = (BattleContext) ReflectionTestUtils.getClass("magic." + userSubfolder, "BattleContextImpl.java").getDeclaredConstructor().newInstance();
 
         GameEngine gameEngineImpl = (GameEngine) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameEngineImpl").getDeclaredConstructor().newInstance();
 
