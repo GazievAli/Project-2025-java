@@ -1,5 +1,8 @@
 package ru.mirea.magic.gamelogic;
 
+import ru.mirea.magic.card.Card;
+import ru.mirea.magic.card.Student;
+
 public interface GameEngine {
 
     /**
@@ -13,7 +16,7 @@ public interface GameEngine {
      * @param playerName имя игрока
      * @return объект Student
      */
-    Object playerLoad(String playerName);
+    Student playerLoad(String playerName);
 
     /**
      * Метод для загрузки карты из файла 'имя_карты.txt', согласно формату описания карты.
@@ -22,5 +25,5 @@ public interface GameEngine {
      * @param pathToCardFile путь к файлу карты
      * @return объект Card
      */
-    String[] cardLoad(String pathToCardFile);
+    Card cardLoad(String pathToCardFile);
 }
