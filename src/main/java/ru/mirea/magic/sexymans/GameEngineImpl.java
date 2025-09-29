@@ -10,10 +10,10 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 
-class GameEngineImpl implements GameEngine {
+public class GameEngineImpl implements GameEngine {
 
     @Override
-    public Card cardLoad(String pathToCardFile) {
+    public CreatureCard cardLoad(String pathToCardFile) {
         try {
             // Читаем все строки из файла карты
             List<String> lines = Files.readAllLines(Paths.get(pathToCardFile), StandardCharsets.UTF_8);
@@ -182,7 +182,7 @@ class GameEngineImpl implements GameEngine {
     @Override
     public void gameStart() {
 
-
+        
 
     }
 

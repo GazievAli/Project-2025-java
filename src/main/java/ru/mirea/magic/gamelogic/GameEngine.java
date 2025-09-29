@@ -1,6 +1,7 @@
 package ru.mirea.magic.gamelogic;
 
 import ru.mirea.magic.card.Card;
+import ru.mirea.magic.card.CreatureCard;
 import ru.mirea.magic.card.Student;
 
 public interface GameEngine {
@@ -25,5 +26,5 @@ public interface GameEngine {
      * @param pathToCardFile путь к файлу карты
      * @return объект Card
      */
-    Card cardLoad(String pathToCardFile);
+    CreatureCard cardLoad(String pathToCardFile);
 }

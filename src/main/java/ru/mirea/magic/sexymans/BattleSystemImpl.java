@@ -10,7 +10,7 @@ import ru.mirea.magic.card.Student;
 import ru.mirea.magic.gamelogic.BattleContext;
 import ru.mirea.magic.gamelogic.BattleSystem;
 
-class BattleSystemImpl implements BattleSystem {
+public class BattleSystemImpl implements BattleSystem {
 
     private Map<Student, CreatureCard> players = new HashMap<Student,CreatureCard>() {};
     private BattleContext battleContext = new BattleContextImpl();
