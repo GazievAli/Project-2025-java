@@ -1,4 +1,4 @@
 Test
 PlayerOne
 Tests
-test-card
+src/test/resources/test-card

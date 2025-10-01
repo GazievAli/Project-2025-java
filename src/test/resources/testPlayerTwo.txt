@@ -1,4 +1,4 @@
 Test
 PlayerTwo
 Tests
-keen
+src/test/resources/keen

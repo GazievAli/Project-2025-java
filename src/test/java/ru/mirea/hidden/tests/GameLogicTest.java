@@ -16,10 +16,7 @@ import java.util.stream.Stream;
 import ru.mirea.magic.*;
 import ru.mirea.magic.card.CreatureCard;
 import ru.mirea.magic.card.Student;
-import ru.mirea.magic.gamelogic.BattleContext;
-import ru.mirea.magic.gamelogic.BattleSystem;
-import ru.mirea.magic.gamelogic.GameEngine;
-import ru.mirea.magic.gamelogic.GameIO;
+import ru.mirea.magic.gamelogic.*;
 
 @Tag("game-logic-tests")
 @DisplayName("Тестирование игрового функционала")
@@ -29,9 +26,10 @@ public class GameLogicTest {
 
     private final Map<String, Class<?>[]> requiredImplements =
             Map.of(
-                    "GameEngineImpl", new Class[]{GameIO.class, BattleSystem.class},
+                    "GameEngineImpl", new Class[]{GameIO.class, BattleSystem.class, GameDisplayContext.class},
                     "BattleSystemImpl", new Class[]{BattleContext.class},
                     "BattleContextImpl", new Class[]{},
+                    "ConsoleDisplayContext", new Class[]{},
                     "GameIOImpl", new Class[]{}
             );
     @BeforeAll
@@ -88,7 +86,7 @@ public class GameLogicTest {
 
         Assertions.assertNotNull(creatureCard, "❌ Загрузка карты возвращает null");
 
-        Assertions.assertEquals("D'Avenant Healer", creatureCard.getName());
+        Assertions.assertEquals("D'Avenant Healer", creatureCard.getName(), "❌ Некорректная загрузка карты");
 
         System.out.println("✅ Карта загружена корректно");
     }
@@ -162,7 +160,7 @@ public class GameLogicTest {
 
         CreatureCard winnerCard = battleContext.checkToughnessPhase(List.of(keenCard, davenantCard));
 
-        Assertions.assertNull(winnerCard);
+        Assertions.assertNull(winnerCard, "❌ Должна быть ничья");
 
         System.out.println("✅ Тест фазы пройден");
     }
@@ -220,7 +218,9 @@ public class GameLogicTest {
 
         GameIO gameIO = (GameIO) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameIOImpl").getDeclaredConstructor().newInstance();
 
-        GameEngine gameEngine = (GameEngine) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameEngineImpl").getDeclaredConstructor(GameIO.class, BattleSystem.class).newInstance(gameIO, battleSystem);
+        GameDisplayContext gameDisplayContext = (GameDisplayContext) ReflectionTestUtils.getClass("magic." + userSubfolder, "ConsoleDisplayContext").getDeclaredConstructor().newInstance();
+
+        GameEngine gameEngine = (GameEngine) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameEngineImpl").getDeclaredConstructor(GameIO.class, BattleSystem.class, GameDisplayContext.class).newInstance(gameIO, battleSystem, gameDisplayContext);
 
         System.out.println(">>Запуск игрового цикла<<");
 
