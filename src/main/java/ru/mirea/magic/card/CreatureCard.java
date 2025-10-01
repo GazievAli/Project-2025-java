@@ -75,4 +75,15 @@ public class CreatureCard extends Card implements HasAbility, Attacker, Blocker,
     public void addAbility(Ability ability) {
         this.abilities.put(ability.getClass(), ability);
     }
+
+    @Override
+    public boolean hasAbility(Class<? extends Ability> ability) {
+        return abilities.containsKey(ability);
+    }
+
+    @Override
+    public Ability getAbility(Class<? extends Ability> abilityClass) {
+        return abilities.get(abilityClass);
+    }
+
 }

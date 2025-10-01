@@ -11,7 +11,6 @@ public class FirstStrikeAbility extends Ability {
 
     @Override
     public void resolve(CreatureCard source, CreatureCard target) {
-        source.attack(target);
     }
 
     @Override
