@@ -29,6 +29,7 @@ public class GameLogicTest {
                     "GameEngineImpl", new Class[]{GameIO.class, BattleSystem.class, GameDisplayContext.class},
                     "BattleSystemImpl", new Class[]{BattleContext.class},
                     "BattleContextImpl", new Class[]{},
+                    "ConsoleDisplayContext", new Class[]{},
                     "GameIOImpl", new Class[]{}
             );
     @BeforeAll
@@ -85,7 +86,7 @@ public class GameLogicTest {
 
         Assertions.assertNotNull(creatureCard, "❌ Загрузка карты возвращает null");
 
-        Assertions.assertEquals("D'Avenant Healer", creatureCard.getName());
+        Assertions.assertEquals("D'Avenant Healer", creatureCard.getName(), "❌ Некорректная загрузка карты");
 
         System.out.println("✅ Карта загружена корректно");
     }
@@ -159,7 +160,7 @@ public class GameLogicTest {
 
         CreatureCard winnerCard = battleContext.checkToughnessPhase(List.of(keenCard, davenantCard));
 
-        Assertions.assertNull(winnerCard);
+        Assertions.assertNull(winnerCard, "❌ Должна быть ничья");
 
         System.out.println("✅ Тест фазы пройден");
     }
