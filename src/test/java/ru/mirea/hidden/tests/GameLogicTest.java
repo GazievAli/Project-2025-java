@@ -17,6 +17,10 @@ import ru.mirea.magic.*;
 import ru.mirea.magic.card.CreatureCard;
 import ru.mirea.magic.card.Student;
 import ru.mirea.magic.gamelogic.*;
+import ru.mirea.magic.gamelogic.BattleContext;
+import ru.mirea.magic.gamelogic.BattleSystem;
+import ru.mirea.magic.gamelogic.GameEngine;
+import ru.mirea.magic.gamelogic.GameIO;
 
 @Tag("game-logic-tests")
 @DisplayName("Тестирование игрового функционала")
