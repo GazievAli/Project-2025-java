@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.stream.Stream;
 import ru.mirea.magic.*;
 import ru.mirea.magic.card.CreatureCard;
+import ru.mirea.magic.card.Student;
 import ru.mirea.magic.gamelogic.BattleContext;
 import ru.mirea.magic.gamelogic.BattleSystem;
 import ru.mirea.magic.gamelogic.GameEngine;
@@ -96,6 +97,8 @@ public class GameLogicTest {
     @Order(3)
     @DisplayName("Тестирование контекста битвы")
     void battleContextTest() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException, IOException {
+        System.out.println(">>Тестирование контекста битвы<<");
+
         BattleContext battleContext = (BattleContext) ReflectionTestUtils.getClass("magic." + userSubfolder, "BattleContextImpl").getDeclaredConstructor().newInstance();
 
         GameIO gameIO = (GameIO) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameIOImpl").getDeclaredConstructor().newInstance();
@@ -162,5 +165,65 @@ public class GameLogicTest {
         Assertions.assertNull(winnerCard);
 
         System.out.println("✅ Тест фазы пройден");
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("Тестирование боевой системы")
+    void battleSystemTest() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException, IOException {
+
+        System.out.println(">>Тестирование боевой системы<<");
+
+        BattleContext battleContext = (BattleContext) ReflectionTestUtils.getClass("magic." + userSubfolder, "BattleContextImpl").getDeclaredConstructor().newInstance();
+
+        BattleSystem battleSystem = (BattleSystem) ReflectionTestUtils.getClass("magic." + userSubfolder, "BattleSystemImpl").getDeclaredConstructor(BattleContext.class).newInstance(battleContext);
+
+        GameIO gameIO = (GameIO) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameIOImpl").getDeclaredConstructor().newInstance();
+
+        Student playerOne = gameIO.playerLoad("src/test/resources/testPlayerOne.txt");
+
+        Student playerTwo = gameIO.playerLoad("src/test/resources/testPlayerTwo.txt");
+
+        Assertions.assertNotNull(playerOne, "❌ Загрузка игрока 1 возвращает null");
+
+        Assertions.assertNotNull(playerTwo, "❌ Загрузка игрока 2 возвращает null");
+
+        Assertions.assertNotNull(playerOne.getCard(), "❌ Карта игрока 1 не загружена");
+
+        Assertions.assertNotNull(playerTwo.getCard(), "❌ Карта игрока 2 не загружена");
+
+        System.out.println(">>Подготовка к матчу<<");
+
+        battleSystem.prepareMatch(playerOne, playerTwo);
+
+        System.out.println(">>Старт битвы<<");
+
+        Student winner = battleSystem.startBattle();
+
+        if(Objects.nonNull(winner)) {
+            System.out.printf("Победитель %s с картой %s%n", winner.getFirstName(), winner.getCard().getName());
+        } else {
+            System.out.println("Ничья!");
+        }
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("Тестирование игрового цикла")
+    void gameEngineLoopTest() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException, IOException {
+
+        System.out.println(">>Тестирование игрового цикла<<");
+
+        BattleContext battleContext = (BattleContext) ReflectionTestUtils.getClass("magic." + userSubfolder, "BattleContextImpl").getDeclaredConstructor().newInstance();
+
+        BattleSystem battleSystem = (BattleSystem) ReflectionTestUtils.getClass("magic." + userSubfolder, "BattleSystemImpl").getDeclaredConstructor(BattleContext.class).newInstance(battleContext);
+
+        GameIO gameIO = (GameIO) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameIOImpl").getDeclaredConstructor().newInstance();
+
+        GameEngine gameEngine = (GameEngine) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameEngineImpl").getDeclaredConstructor(GameIO.class, BattleSystem.class).newInstance(gameIO, battleSystem);
+
+        System.out.println(">>Запуск игрового цикла<<");
+
+        Assertions.assertDoesNotThrow(gameEngine::startGameLoop, "❌ произошла ошибка во время выполнения игрового цикла");
     }
 }
