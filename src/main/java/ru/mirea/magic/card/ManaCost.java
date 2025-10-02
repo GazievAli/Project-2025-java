@@ -1,9 +1,10 @@
 package ru.mirea.magic.card;
 
+import java.io.Serializable;
 import java.util.EnumMap;
 import java.util.Map;
 
-public class ManaCost {
+public class ManaCost implements Serializable {
     private int genericMana;
     private final Map<ManaType, Integer> coloredMana;
 
