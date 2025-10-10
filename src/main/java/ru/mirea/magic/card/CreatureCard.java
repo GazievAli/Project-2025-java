@@ -86,4 +86,6 @@ public class CreatureCard extends Card implements HasAbility, Attacker, Blocker,
         return abilities.get(abilityClass);
     }
 
+    // --! add Serialize
+
 }

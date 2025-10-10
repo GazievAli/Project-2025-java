@@ -47,4 +47,7 @@ public class Student implements Serializable {
                 ", card=" + card +
                 '}';
     }
+
+    // --! add Serialize
+
 }
