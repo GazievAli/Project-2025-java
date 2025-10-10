@@ -24,7 +24,7 @@ public interface BattleContext {
      * @param attacker атакующая в этой фазе карта
      * @param target получающая в этой фазе урон карта
      */
-    void dealDamagePhase(Attacker attacker, Damagable target);
+    void dealDamagePhase(Attacker attacker, CreatureCard target);
 
     /**
      * Фаза блокирования урона от атакуемой карты.
@@ -40,5 +40,20 @@ public interface BattleContext {
      * @return победившее существо, либо null
      */
     CreatureCard checkToughnessPhase(List<CreatureCard> cardList);
+
+    /**
+     * Активация способности "первый удар". В случае, если он присутствует у всех карт или ни у одной, то метод прекращает работу.
+     * Если первый удар присутствует у карты, она активирует способность и атакует все остальные цели.
+     * @param creatures список существ
+     */
+    void resolveFirstStrikeAbilityPhase(List<CreatureCard> creatures);
+
+    /**
+     * Активация способностей после фазы нанесения урона атакующим существом.
+     * В качестве источника передаётся нападающий, а цели - атакуемый.
+     * @param damager атакующее существо, которое нанесло ранее урон
+     * @param target целевое существо
+     */
+    void resolveAfterDealDamageAbilityPhase(CreatureCard damager, CreatureCard target);
 
 }
