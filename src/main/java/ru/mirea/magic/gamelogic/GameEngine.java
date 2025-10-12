@@ -8,6 +8,8 @@ import java.io.IOException;
 
 public interface GameEngine {
 
+    Student playerLoad(String pathToPlayerFile);
+
     /**
      * Метод для запуска игровой последовательности
      */
