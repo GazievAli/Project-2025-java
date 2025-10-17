@@ -11,6 +11,7 @@ public class DeathtouchAbility extends Ability {
 
     @Override
     public void resolve(CreatureCard source, CreatureCard target) {
+        target.changeToughness(-target.getToughness());
     }
 
     @Override

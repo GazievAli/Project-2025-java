@@ -1,7 +1,18 @@
 package ru.mirea.magic;
 
-public class MagicLauncher {
-    public static void main(String[] args) {
+import ru.mirea.magic.gamelogic.*;
+import ru.mirea.magic.teacherteam.*;
 
+import java.io.IOException;
+
+public class MagicLauncher {
+    public static void main(String[] args) throws IOException {
+        GameDisplayContext displayContext = new ConsoleDisplayContext();
+        BattleContext battleContext = new BattleContextImpl();
+        BattleSystem battleSystem = new BattleSystemImpl(battleContext);
+        GameIO gameIO = new GameIOImpl();
+        GameEngine gameEngine = new GameEngineImpl(gameIO, battleSystem, displayContext);
+
+        gameEngine.startGameLoop();
     }
 }
