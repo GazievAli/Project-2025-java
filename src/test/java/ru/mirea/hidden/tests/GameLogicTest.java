@@ -1,6 +1,11 @@
 package ru.mirea.hidden.tests;
 
 import org.junit.jupiter.api.*;
+import ru.mirea.hidden.tests.ioc.ComponentContext;
+import ru.mirea.hidden.tests.ioc.ComponentFactory;
+import ru.mirea.hidden.tests.ioc.EngineConfiguration;
+import ru.mirea.hidden.tests.ioc.JavaConfiguration;
+import ru.mirea.magic.MagicLauncher;
 import ru.mirea.magic.card.CreatureCard;
 import ru.mirea.magic.card.ManaType;
 import ru.mirea.magic.card.Student;
@@ -11,71 +16,92 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.*;
+import java.util.concurrent.*;
 
 @Tag("game-logic-tests")
 @DisplayName("Тестирование игрового функционала")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class GameLogicTest {
-    private static String userSubfolder;
+    private static ComponentContext componentContext;
 
-    private final Map<String, Class<?>[]> requiredImplements =
-            Map.of(
-                    "GameEngineImpl", new Class[]{GameIO.class, BattleSystem.class, GameDisplayContext.class},
-                    "BattleSystemImpl", new Class[]{BattleContext.class},
-                    "BattleContextImpl", new Class[]{},
-                    "ConsoleDisplayContext", new Class[]{},
-                    "GameIOImpl", new Class[]{}
-            );
+    private static final Class<?>[] requiredImplementsArray = new Class[]{
+            GameEngine.class,
+            BattleSystem.class,
+            BattleContext.class,
+            GameIO.class,
+            GameDisplayContext.class,
+            GameServer.class,
+            TournamentComponent.class,
+            NetClient.class,
+            DatabaseService.class
+    };
 
     @BeforeAll
-    @DisplayName("Получаем пользовательский пакет внутри ru.mirea.magic")
+    @DisplayName("Внедряем все зависимости из ru.mirea.magic")
     static void getUserPackageSubfolder() {
-        System.out.println(">>Получение пользовательского пакета внутри ru.mirea.magic<<");
+        System.out.println();
+        System.out.println("===".repeat(50));
+        System.out.println(">>Внедрение зависимостей<<");
+        System.out.println("===".repeat(50));
+        System.out.println();
+        EngineConfiguration engineConfiguration = new JavaConfiguration(MagicLauncher.class.getPackageName(), new HashMap<>());
+        componentContext = new ComponentContext(engineConfiguration);
+        ComponentFactory factory = new ComponentFactory(componentContext);
 
-        File packageDir = FilePathUtils.getPackageDir();
+        componentContext.setComponentFactory(factory);
 
-        Assertions.assertNotEquals(0, packageDir.listFiles().length, "❌ Директория пуста");
+        for(Class<?> ifc : requiredImplementsArray) {
+            for (Class<?> aClass : componentContext
+                    .getEngineConfiguration()
+                    .getScanner()
+                    .getSubTypesOf(ifc)) {
 
-        File userSubfolderDir = FilePathUtils.extractUserSubfolderDir(packageDir.listFiles());
+                Class<?> anInterface = null;
 
-        Assertions.assertNotNull(userSubfolderDir, "❌ Директория студента не найдена");
+                if (aClass.getInterfaces().length > 0) {
+                    anInterface = aClass.getInterfaces()[0];
+                }
 
-        userSubfolder = userSubfolderDir.getName();
+                Class<?> aKey = anInterface != null ? anInterface : aClass;
 
-        System.out.printf("✅ Пакет найден: %s%n", userSubfolder);
+                System.out.printf("🔄Инициализация компонента %s%n", aKey.getSimpleName());
+
+                Object componentInstance = factory.createComponent(aClass);
+
+                System.out.printf("✅Объект компонента найден, кладём в кэш %s%n", componentInstance);
+
+                componentContext.getCache().put(aKey, componentInstance);
+            }
+        }
+        System.out.println();
+        System.out.println("===".repeat(50));
+        System.out.println("✅Внедрение зависимостей завершено");
+        System.out.println("===".repeat(50));
+        System.out.println();
     }
 
     @Test
+    @DisplayName("Проверка наличия реализаций интерфейсов")
     @Order(1)
     void implementationsExists() {
-        System.out.println(">>Проверка наличия реализаций классов<<");
+        System.out.println(">>Проверка наличия реализаций интерфейсов<<");
 
-        for (String className : requiredImplements.keySet()) {
-            System.out.printf("Проверка: %s%n", className);
-            Assertions.assertDoesNotThrow(() -> {
-                Class<?>[] parameters = requiredImplements.get(className);
-
-                Object[] params = new Object[parameters.length];
-
-                ReflectionTestUtils.getClass("magic." + userSubfolder, className).getDeclaredConstructor(parameters).newInstance(params);
-                System.out.printf("✅Реализация %s найдена%n", className);
-            }, "❌ Реализация %s отсутствует".formatted(className));
+        for (Class<?> ifc : requiredImplementsArray) {
+            System.out.printf("Проверка: %s%n", ifc.getSimpleName());
+            Assertions.assertTrue(componentContext.getCache().containsKey(ifc),
+                    "❌ Реализация %s отсутствует".formatted(ifc.getSimpleName()));
+            System.out.printf("✅Реализация %s найдена%n", ifc.getSimpleName());
         }
     }
 
     @Test
     @Order(2)
     @DisplayName("Проверка создания карты из тестового файла")
-    void createCardTest() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException, IOException {
+    void createCardTest() throws IOException {
         System.out.println(">>Проверка создания карты из тестового файла<<");
 
-        GameIO gameIO = (GameIO) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameIOImpl").getDeclaredConstructor().newInstance();
+        GameIO gameIO = componentContext.getComponent(GameIO.class);
 
         InputStream resourceAsStream = getClass().getResourceAsStream("/test-card.txt");
 
@@ -95,12 +121,12 @@ public class GameLogicTest {
     @Test
     @Order(3)
     @DisplayName("Тестирование контекста битвы")
-    void battleContextTest() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException, IOException {
+    void battleContextTest() throws IOException {
         System.out.println(">>Тестирование контекста битвы<<");
 
-        BattleContext battleContext = (BattleContext) ReflectionTestUtils.getClass("magic." + userSubfolder, "BattleContextImpl").getDeclaredConstructor().newInstance();
+        BattleContext battleContext = componentContext.getComponent(BattleContext.class);
 
-        GameIO gameIO = (GameIO) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameIOImpl").getDeclaredConstructor().newInstance();
+        GameIO gameIO = componentContext.getComponent(GameIO.class);
 
         CreatureCard keenCard = gameIO.cardLoad("src/test/resources/keen.txt");
 
@@ -169,15 +195,13 @@ public class GameLogicTest {
     @Test
     @Order(4)
     @DisplayName("Тестирование боевой системы")
-    void battleSystemTest() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException, IOException {
+    void battleSystemTest() throws IOException {
 
         System.out.println(">>Тестирование боевой системы<<");
 
-        BattleContext battleContext = (BattleContext) ReflectionTestUtils.getClass("magic." + userSubfolder, "BattleContextImpl").getDeclaredConstructor().newInstance();
+        BattleSystem battleSystem = componentContext.getComponent(BattleSystem.class);
 
-        BattleSystem battleSystem = (BattleSystem) ReflectionTestUtils.getClass("magic." + userSubfolder, "BattleSystemImpl").getDeclaredConstructor(BattleContext.class).newInstance(battleContext);
-
-        GameIO gameIO = (GameIO) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameIOImpl").getDeclaredConstructor().newInstance();
+        GameIO gameIO = componentContext.getComponent(GameIO.class);
 
         Student playerOne = gameIO.playerLoad("src/test/resources/testPlayerOne.txt");
 
@@ -211,19 +235,11 @@ public class GameLogicTest {
     @Test
     @Order(5)
     @DisplayName("Тестирование игрового цикла")
-    void gameEngineLoopTest() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException {
+    void gameEngineLoopTest() {
 
         System.out.println(">>Тестирование игрового цикла<<");
 
-        BattleContext battleContext = (BattleContext) ReflectionTestUtils.getClass("magic." + userSubfolder, "BattleContextImpl").getDeclaredConstructor().newInstance();
-
-        BattleSystem battleSystem = (BattleSystem) ReflectionTestUtils.getClass("magic." + userSubfolder, "BattleSystemImpl").getDeclaredConstructor(BattleContext.class).newInstance(battleContext);
-
-        GameIO gameIO = (GameIO) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameIOImpl").getDeclaredConstructor().newInstance();
-
-        GameDisplayContext gameDisplayContext = (GameDisplayContext) ReflectionTestUtils.getClass("magic." + userSubfolder, "ConsoleDisplayContext").getDeclaredConstructor().newInstance();
-
-        GameEngine gameEngine = (GameEngine) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameEngineImpl").getDeclaredConstructor(GameIO.class, BattleSystem.class, GameDisplayContext.class).newInstance(gameIO, battleSystem, gameDisplayContext);
+        GameEngine gameEngine = componentContext.getComponent(GameEngine.class);
 
         System.out.println(">>Запуск игрового цикла<<");
 
@@ -233,10 +249,10 @@ public class GameLogicTest {
     @Test
     @Order(6)
     @DisplayName("Тестирование методов InputCard, ExportCard из GameIO")
-    void gameIOTest() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException, IOException {
+    void gameIOTest() throws IOException {
         System.out.println(">>Тестирование методов InputCard, ExportCard GameIO<<");
 
-        GameIO gameIO = (GameIO) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameIOImpl").getDeclaredConstructor().newInstance();
+        GameIO gameIO = componentContext.getComponent(GameIO.class);
 
         CreatureCard creatureCard = gameIO.cardLoad("src/test/resources/test-card.txt");
 
@@ -261,6 +277,11 @@ public class GameLogicTest {
             }, "❌ произошла ошибка во время загрузки карты %s".formatted(creatureCard.getName()));
         }
 
+        Assertions.assertDoesNotThrow(() -> {
+            serializedCard.delete();
+        }, "❌ произошла ошибка удаления карты");
+
+
         System.out.println("✅ Тест сериализации и десериализации пройден");
     }
 
@@ -281,9 +302,9 @@ public class GameLogicTest {
     void tournamentLocalTest() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException, IOException {
         System.out.println(">>Тестирование турнирной системы<<");
 
-        TournamentComponent tournamentComponent = (TournamentComponent) ReflectionTestUtils.getClass("magic." + userSubfolder, "TournamentComponentImpl").getDeclaredConstructor().newInstance();
+        TournamentComponent tournamentComponent = componentContext.getComponent(TournamentComponent.class);
 
-        GameIO gameIO = (GameIO) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameIOImpl").getDeclaredConstructor().newInstance();
+        GameIO gameIO = componentContext.getComponent(GameIO.class);
 
         List<Student> players = new ArrayList<>();
 
@@ -295,21 +316,26 @@ public class GameLogicTest {
         Assertions.assertDoesNotThrow(() -> {
             Student winner = tournamentComponent.startTournamentLocal(players);
 
+            Assertions.assertNotNull(winner, "❌ Турнир не должен закончиться ничьей!");
+
         }, "❌ произошла ошибка во время проведения турнира");
+
+        System.out.println("✅ Тест турнира пройден");
     }
 
     @Test
     @DisplayName("Тестирование создания и подключения к серверу")
     @Order(8)
-    void createServerTest() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException, IOException {
+    void createServerTest() {
         System.out.println(">>Тестирование создания и подключения к серверу<<");
 
-        GameIO gameIO = (GameIO) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameIOImpl").getDeclaredConstructor().newInstance();
+        GameIO gameIO = componentContext.getComponent(GameIO.class);
 
-        GameServer gameServer = (GameServer) ReflectionTestUtils.getClass("magic." + userSubfolder, "SocketServerComponent").getDeclaredConstructor().newInstance();
+        GameServer gameServer = componentContext.getComponent(GameServer.class);
 
         try (ExecutorService service = Executors.newSingleThreadExecutor()) {
-            service.submit(() -> {
+
+            CompletableFuture<Void> async = CompletableFuture.runAsync(() -> {
                 try {
                     gameServer.startServer();
                 } catch (IOException e) {
@@ -317,15 +343,32 @@ public class GameLogicTest {
                 }
             });
 
-            service.shutdown();
+            CompletableFuture<Void> async1 = CompletableFuture.runAsync(() -> {
+                try {
+                    TimeUnit.MILLISECONDS.sleep(1500);
 
-            NetClient netClient = (NetClient) ReflectionTestUtils.getClass("magic." + userSubfolder, "NetClientComponent").getDeclaredConstructor().newInstance();
+                    NetClient netClient = componentContext.getComponent(NetClient.class);
 
-            Student student = gameIO.playerLoad("player1.txt");
+                    Student student = gameIO.playerLoad("src/test/resources/player1.txt");
 
-            Assertions.assertDoesNotThrow(() -> {
-                netClient.connectToServer("0.0.0.0:27015", student);
-            }, "❌ Ошибка при подключении к серверу");
+                    System.out.printf("Игрок %s%n", student);
+
+                    Assertions.assertDoesNotThrow(() -> {
+                        System.out.println(">>Подключение к серверу<<");
+                        netClient.connectToServer("127.0.0.1", student);
+                    }, "❌ Ошибка при подключении к серверу");
+                } catch (IOException | InterruptedException e) {
+                    throw new RuntimeException(e);
+                }
+            });
+
+            TimeUnit.MILLISECONDS.sleep(2500);
+
+            async.cancel(true);
+            async1.cancel(true);
+
+        } catch (InterruptedException e) {
+            throw new RuntimeException(e);
         }
     }
 
@@ -333,7 +376,7 @@ public class GameLogicTest {
     @DisplayName("Тестирование базы данных")
     @Order(9)
     void databaseService() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException, IOException, SQLException {
-        DatabaseService databaseService = (DatabaseService) ReflectionTestUtils.getClass("magic." + userSubfolder, "JDBCService").getDeclaredConstructor().newInstance();
+        DatabaseService databaseService = componentContext.getComponent(DatabaseService.class);
 
         Assertions.assertDoesNotThrow(() -> {
             Student kseno = databaseService.findStudentByUsername("kseno");
@@ -341,6 +384,5 @@ public class GameLogicTest {
             Assertions.assertNotNull(kseno, "❌ Объект игрока kseno не должен вернуть null");
 
         }, "❌ Ошибка при подключении к базе данных");
-
     }
 }
