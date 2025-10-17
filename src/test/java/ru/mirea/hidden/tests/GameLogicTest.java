@@ -1,22 +1,22 @@
 package ru.mirea.hidden.tests;
 
 import org.junit.jupiter.api.*;
+import ru.mirea.magic.card.CreatureCard;
+import ru.mirea.magic.card.ManaType;
+import ru.mirea.magic.card.Student;
+import ru.mirea.magic.gamelogic.*;
 
-import java.io.*;
-import java.lang.reflect.Field;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.HashMap;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.stream.Stream;
-import ru.mirea.magic.*;
-import ru.mirea.magic.card.CreatureCard;
-import ru.mirea.magic.card.Student;
-import ru.mirea.magic.gamelogic.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @Tag("game-logic-tests")
 @DisplayName("Тестирование игрового функционала")
@@ -32,6 +32,7 @@ public class GameLogicTest {
                     "ConsoleDisplayContext", new Class[]{},
                     "GameIOImpl", new Class[]{}
             );
+
     @BeforeAll
     @DisplayName("Получаем пользовательский пакет внутри ru.mirea.magic")
     static void getUserPackageSubfolder() {
@@ -198,17 +199,19 @@ public class GameLogicTest {
 
         Student winner = battleSystem.startBattle();
 
-        if(Objects.nonNull(winner)) {
+        if (Objects.nonNull(winner)) {
             System.out.printf("Победитель %s с картой %s%n", winner.getFirstName(), winner.getCard().getName());
         } else {
             System.out.println("Ничья!");
         }
+
+        System.out.println("✅ Тест боевой системы пройден");
     }
 
     @Test
     @Order(5)
     @DisplayName("Тестирование игрового цикла")
-    void gameEngineLoopTest() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException, IOException {
+    void gameEngineLoopTest() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException {
 
         System.out.println(">>Тестирование игрового цикла<<");
 
@@ -225,5 +228,119 @@ public class GameLogicTest {
         System.out.println(">>Запуск игрового цикла<<");
 
         Assertions.assertDoesNotThrow(gameEngine::startGameLoop, "❌ произошла ошибка во время выполнения игрового цикла");
+    }
+
+    @Test
+    @Order(6)
+    @DisplayName("Тестирование методов InputCard, ExportCard из GameIO")
+    void gameIOTest() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException, IOException {
+        System.out.println(">>Тестирование методов InputCard, ExportCard GameIO<<");
+
+        GameIO gameIO = (GameIO) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameIOImpl").getDeclaredConstructor().newInstance();
+
+        CreatureCard creatureCard = gameIO.cardLoad("src/test/resources/test-card.txt");
+
+        gameIO.cardExport(creatureCard);
+
+        File serializedCard = new File(creatureCard.getName() + ".crd");
+        Assertions.assertTrue(serializedCard.exists(), "❌ Ошибка, файл карты %s не найден".formatted(creatureCard.getName()));
+
+        System.out.println("✅ Файл карты создан");
+
+        try {
+            CreatureCard card = gameIO.cardImport(creatureCard.getName() + ".crd");
+            System.out.println("✅ Файл карты загружен, проверка полей");
+            Assertions.assertTrue(allFieldsAreCorrect(card), "❌ Поля карты %s загружены некорректно %s".formatted(creatureCard.getName(), creatureCard.toString()));
+        } catch (IOException e) {
+            System.out.printf("Параметр названия карты %s с расширением .crd не сработал - пробуем другой вариант%n", creatureCard.getName());
+
+            Assertions.assertDoesNotThrow(() -> {
+                CreatureCard card = gameIO.cardImport(creatureCard.getName());
+                System.out.println("✅ Файл карты загружен, проверка полей");
+                Assertions.assertTrue(allFieldsAreCorrect(card), "❌ Поля карты %s загружены некорректно %s".formatted(creatureCard.getName(), creatureCard.toString()));
+            }, "❌ произошла ошибка во время загрузки карты %s".formatted(creatureCard.getName()));
+        }
+
+        System.out.println("✅ Тест сериализации и десериализации пройден");
+    }
+
+    private boolean allFieldsAreCorrect(CreatureCard deserializedCard) {
+        return deserializedCard.getName().equals("D'Avenant Healer") &&
+                deserializedCard.getPower() == 1 &&
+                deserializedCard.getToughness() == 2 &&
+                deserializedCard.getManaCost().getGenericMana() == 1 &&
+                deserializedCard.getManaCost().getColoredMana().containsKey(ManaType.WHITE) &&
+                deserializedCard.getManaCost().getColoredMana().get(ManaType.WHITE) == 2 &&
+                deserializedCard.getAbilities().isEmpty() &&
+                deserializedCard.getOracleText().isEmpty();
+    }
+
+    @Test
+    @DisplayName("Тестирование турнирной системы")
+    @Order(7)
+    void tournamentLocalTest() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException, IOException {
+        System.out.println(">>Тестирование турнирной системы<<");
+
+        TournamentComponent tournamentComponent = (TournamentComponent) ReflectionTestUtils.getClass("magic." + userSubfolder, "TournamentComponentImpl").getDeclaredConstructor().newInstance();
+
+        GameIO gameIO = (GameIO) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameIOImpl").getDeclaredConstructor().newInstance();
+
+        List<Student> players = new ArrayList<>();
+
+        for (int i = 1; i < 9; i++) {
+            Student player = gameIO.playerLoad("src/test/resources/player%d.txt".formatted(i));
+            players.add(player);
+        }
+
+        Assertions.assertDoesNotThrow(() -> {
+            Student winner = tournamentComponent.startTournamentLocal(players);
+
+        }, "❌ произошла ошибка во время проведения турнира");
+    }
+
+    @Test
+    @DisplayName("Тестирование создания и подключения к серверу")
+    @Order(8)
+    void createServerTest() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException, IOException {
+        System.out.println(">>Тестирование создания и подключения к серверу<<");
+
+        GameIO gameIO = (GameIO) ReflectionTestUtils.getClass("magic." + userSubfolder, "GameIOImpl").getDeclaredConstructor().newInstance();
+
+        GameServer gameServer = (GameServer) ReflectionTestUtils.getClass("magic." + userSubfolder, "SocketServerComponent").getDeclaredConstructor().newInstance();
+
+        try (ExecutorService service = Executors.newSingleThreadExecutor()) {
+            service.submit(() -> {
+                try {
+                    gameServer.startServer();
+                } catch (IOException e) {
+                    throw new RuntimeException(e);
+                }
+            });
+
+            service.shutdown();
+
+            NetClient netClient = (NetClient) ReflectionTestUtils.getClass("magic." + userSubfolder, "NetClientComponent").getDeclaredConstructor().newInstance();
+
+            Student student = gameIO.playerLoad("player1.txt");
+
+            Assertions.assertDoesNotThrow(() -> {
+                netClient.connectToServer("0.0.0.0:27015", student);
+            }, "❌ Ошибка при подключении к серверу");
+        }
+    }
+
+    @Test
+    @DisplayName("Тестирование базы данных")
+    @Order(9)
+    void databaseService() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException, IOException, SQLException {
+        DatabaseService databaseService = (DatabaseService) ReflectionTestUtils.getClass("magic." + userSubfolder, "JDBCService").getDeclaredConstructor().newInstance();
+
+        Assertions.assertDoesNotThrow(() -> {
+            Student kseno = databaseService.findStudentByUsername("kseno");
+
+            Assertions.assertNotNull(kseno, "❌ Объект игрока kseno не должен вернуть null");
+
+        }, "❌ Ошибка при подключении к базе данных");
+
     }
 }
