@@ -1,0 +1,6 @@
+D'Avenant Healer
+{1}{W}{W}
+Creature — Human Cleric Archer
+FirstStrike
+TSP
+3/14

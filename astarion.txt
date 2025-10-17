@@ -1,0 +1,6 @@
+Astarion, The Decadent
+{4}{W}{W}{B}
+Legendary Creature — Vampire Elf Rogue
+Deathtouch, Lifelink
+CBR
+4/12
