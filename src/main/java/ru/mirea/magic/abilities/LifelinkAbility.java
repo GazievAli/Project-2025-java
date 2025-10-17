@@ -11,7 +11,8 @@ public class LifelinkAbility extends Ability {
 
     @Override
     public void resolve(CreatureCard source, CreatureCard target) {
-
+        int power = source.getPower();
+        source.changeToughness(power);
     }
 
     @Override
