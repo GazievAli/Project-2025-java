@@ -50,30 +50,32 @@ public class GameLogicTest {
         ComponentFactory factory = new ComponentFactory(componentContext);
 
         componentContext.setComponentFactory(factory);
+        Assertions.assertDoesNotThrow(() -> {
+            for(Class<?> ifc : requiredImplementsArray) {
+                for (Class<?> aClass : componentContext
+                        .getEngineConfiguration()
+                        .getScanner()
+                        .getSubTypesOf(ifc)) {
 
-        for(Class<?> ifc : requiredImplementsArray) {
-            for (Class<?> aClass : componentContext
-                    .getEngineConfiguration()
-                    .getScanner()
-                    .getSubTypesOf(ifc)) {
+                    Class<?> anInterface = null;
 
-                Class<?> anInterface = null;
+                    if (aClass.getInterfaces().length > 0) {
+                        anInterface = aClass.getInterfaces()[0];
+                    }
 
-                if (aClass.getInterfaces().length > 0) {
-                    anInterface = aClass.getInterfaces()[0];
+                    Class<?> aKey = anInterface != null ? anInterface : aClass;
+
+                    System.out.printf("🔄Инициализация компонента %s%n", aKey.getSimpleName());
+
+                    Object componentInstance = factory.createComponent(aClass);
+
+                    System.out.printf("✅Объект компонента найден, кладём в кэш %s%n", componentInstance);
+
+                    componentContext.getCache().put(aKey, componentInstance);
                 }
-
-                Class<?> aKey = anInterface != null ? anInterface : aClass;
-
-                System.out.printf("🔄Инициализация компонента %s%n", aKey.getSimpleName());
-
-                Object componentInstance = factory.createComponent(aClass);
-
-                System.out.printf("✅Объект компонента найден, кладём в кэш %s%n", componentInstance);
-
-                componentContext.getCache().put(aKey, componentInstance);
             }
-        }
+        }, "❌ Произошла ошибка во время инициализации зависимостей");
+
         System.out.println();
         System.out.println("===".repeat(50));
         System.out.println("✅Внедрение зависимостей завершено");
