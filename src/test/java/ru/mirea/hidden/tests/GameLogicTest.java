@@ -11,10 +11,10 @@ import ru.mirea.magic.card.ManaType;
 import ru.mirea.magic.card.Student;
 import ru.mirea.magic.gamelogic.*;
 
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
+import java.io.*;
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.*;
 import java.util.concurrent.*;
@@ -36,6 +36,18 @@ public class GameLogicTest {
             NetClient.class,
             DatabaseService.class
     };
+
+    private static final List<String> groups = List.of(
+            "БСБО-50-24",
+            "БСБО-51-24",
+            "БСБО-52-24",
+            "БСБО-53-24",
+            "БСБО-54-24",
+            "БСБО-55-24",
+            "БСБО-30-24",
+            "БСБО-31-24",
+            "Teacher"
+    );
 
     @BeforeAll
     @DisplayName("Внедряем все зависимости из ru.mirea.magic")
@@ -372,12 +384,14 @@ public class GameLogicTest {
         } catch (InterruptedException e) {
             throw new RuntimeException(e);
         }
+        System.out.println("✅Проверка клиент-серверного взаимодействия пройдена");
     }
 
     @Test
     @DisplayName("Тестирование базы данных")
     @Order(9)
-    void databaseService() throws NoSuchMethodException, InvocationTargetException, InstantiationException, IllegalAccessException, IOException, SQLException {
+    void databaseServiceTest() {
+        System.out.println(">>Тестирование базы данных<<");
         DatabaseService databaseService = componentContext.getComponent(DatabaseService.class);
 
         Assertions.assertDoesNotThrow(() -> {
@@ -386,5 +400,60 @@ public class GameLogicTest {
             Assertions.assertNotNull(kseno, "❌ Объект игрока kseno не должен вернуть null");
 
         }, "❌ Ошибка при подключении к базе данных");
+    }
+
+    @Test
+    @DisplayName("Поиск студентов и их карточек по UUID")
+    @Order(10)
+    void findStudentsByUuidFileTest() throws IOException, SQLException, NoSuchFieldException, IllegalAccessException {
+        System.out.println(">>Тестирование наличия студентов в базе<<");
+
+        File uuids = new File("uuids.txt");
+
+        Assertions.assertTrue(uuids.exists(), "❌ Файл uuids.txt отсутствует!");
+
+        try (BufferedReader bufferedReader = new BufferedReader(new FileReader(uuids))) {
+            DatabaseService databaseService = componentContext.getComponent(DatabaseService.class);
+
+            List<String> uuidsList = bufferedReader.lines().toList();
+
+            Assertions.assertFalse(uuidsList.isEmpty(), "❌uuid.txt пуст!");
+
+            for (String usernameIdLine : uuidsList) {
+                String[] usernameId = usernameIdLine.split("=");
+
+                String username = usernameId[0];
+                UUID uuid = UUID.fromString(usernameId[1]);
+
+                Student student = databaseService.findStudentByID(uuid);
+
+                Assertions.assertNotNull(student, "❌ Игрок %s не найден в базе данных по UUID %s".formatted(
+                        username,
+                        uuid));
+
+                Field field = student.getClass().getDeclaredField("username");
+                field.setAccessible(true);
+                String studentUsername = (String) field.get(student);
+
+                System.out.printf("Получили объект игрока: %s%n", student);
+
+                Assertions.assertEquals(username, studentUsername, "❌ Никнейм игрока %s из базы не совпадает с никнеймом из uuids.txt %s!".formatted(studentUsername, username
+                ));
+
+                Assertions.assertFalse(student.getGroup().isEmpty(), "❌Группа игрока должна быть загружена из базы");
+
+                Assertions.assertThrows(NumberFormatException.class, () -> {
+                    Integer.parseInt(student.getGroup());
+                }, "❌Группа должна быть названием, а не идентификатором");
+
+                String studentGroup = student.getGroup();
+
+                Assertions.assertTrue(groups.contains(studentGroup), "❌Группа игрока должна совпадать с существующей");
+
+                Assertions.assertNotNull(student.getCard(),"❌ Метод получения игрока из базы должен загружать и его карту" );
+
+            }
+        }
+        System.out.println("✅Проверка uuids пройдена");
     }
 }
