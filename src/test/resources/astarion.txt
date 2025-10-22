@@ -3,5 +3,5 @@ Astarion, The Decadent
 Legendary Creature — Vampire Elf Rogue
 Deathtouch, Lifelink
 -
-CBR
 4/12
+CBR

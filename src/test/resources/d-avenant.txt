@@ -3,5 +3,5 @@ D'Avenant Healer
 Creature — Human Cleric Archer
 FirstStrike
 -
-TSP
 3/14
+TSP
