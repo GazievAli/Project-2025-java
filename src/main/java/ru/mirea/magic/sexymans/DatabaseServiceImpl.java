@@ -29,15 +29,108 @@ public class DatabaseServiceImpl implements DatabaseService {
         throw new SQLTimeoutException("Connection is not valid");
     }
 
+    // ДОБАВЛЯЕМ МЕТОДЫ ПАРСИНГА:
+
+    private ManaCost parseManaCost(String manaCostString) {
+        if (manaCostString == null || manaCostString.trim().isEmpty()) {
+            return new ManaCost(0);
+        }
+
+        ManaCost manaCost = new ManaCost(0);
+
+        try {
+            // Пример: "{2}{W}{B}" -> парсим стоимость
+            String[] parts = manaCostString.split("\\{");
+            for (String part : parts) {
+                if (part.isEmpty()) continue;
+
+                String cleanPart = part.replace("}", "").trim();
+
+                if (cleanPart.matches("\\d+")) {
+                    // Числовая мана
+                    manaCost.setGenericMana(Integer.parseInt(cleanPart));
+                } else {
+                    // Цветная мана
+                    ManaType manaType = parseManaType(cleanPart);
+                    if (manaType != null) {
+                        manaCost.addColoredMana(manaType, 1);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Ошибка парсинга мана-стоимости: " + manaCostString);
+        }
+
+        return manaCost;
+    }
+
+    private ManaType parseManaType(String manaSymbol) {
+        return switch (manaSymbol.toUpperCase()) {
+            case "W" -> ManaType.WHITE;
+            case "U" -> ManaType.BLUE;
+            case "B" -> ManaType.BLACK;
+            case "R" -> ManaType.RED;
+            case "G" -> ManaType.GREEN;
+            case "C" -> ManaType.COLORLESS;
+            default -> null;
+        };
+    }
+
+    private CardType parseCardType(String cardTypeString) {
+        if (cardTypeString == null || cardTypeString.trim().isEmpty()) {
+            return new CardType(SuperType.NONE, "Creature", "");
+        }
+
+        SuperType superType = SuperType.NONE;
+        String type = "Creature";
+        String subType = "";
+
+        try {
+            // Пример: "Legendary Creature - Vampire Elf"
+            String[] mainParts = cardTypeString.split(" - ");
+
+            if (mainParts.length > 0) {
+                String typePart = mainParts[0].trim();
+
+                // Определяем супертип
+                if (typePart.contains("Legendary")) {
+                    superType = SuperType.LEGENDARY;
+                    typePart = typePart.replace("Legendary", "").trim();
+                } else if (typePart.contains("Basic")) {
+                    superType = SuperType.BASIC;
+                    typePart = typePart.replace("Basic", "").trim();
+                } else if (typePart.contains("Snow")) {
+                    superType = SuperType.SNOW;
+                    typePart = typePart.replace("Snow", "").trim();
+                }
+
+                // Основной тип
+                type = typePart.isEmpty() ? "Creature" : typePart;
+            }
+
+            // Подтип
+            if (mainParts.length > 1) {
+                subType = mainParts[1].trim();
+            }
+
+        } catch (Exception e) {
+            System.err.println("Ошибка парсинга типа карты: " + cardTypeString);
+        }
+
+        return new CardType(superType, type, subType);
+    }
+
+    // ОСТАЛЬНЫЕ МЕТОДЫ БЕЗ ИЗМЕНЕНИЙ:
+
     @Override
     public Student findStudentByID(UUID id) throws SQLException {
         String sql = """
-        SELECT s.*, a.username, c.* 
-        FROM student s 
-        JOIN account a ON s.account_id = a.id 
-        JOIN card c ON s.card_id = c.id 
-        WHERE s.id = ?
-        """;
+            SELECT s.*, a.username, c.* 
+            FROM student s 
+            JOIN account a ON s.account_id = a.id 
+            JOIN card c ON s.card_id = c.id 
+            WHERE s.id = ?
+            """;
 
         try (Connection conn = createConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -55,12 +148,12 @@ public class DatabaseServiceImpl implements DatabaseService {
     @Override
     public Student findStudentByUsername(String username) throws SQLException {
         String sql = """
-        SELECT s.*, a.username, c.* 
-        FROM student s 
-        JOIN account a ON s.account_id = a.id 
-        JOIN card c ON s.card_id = c.id 
-        WHERE a.username = ?
-        """;
+            SELECT s.*, a.username, c.* 
+            FROM student s 
+            JOIN account a ON s.account_id = a.id 
+            JOIN card c ON s.card_id = c.id 
+            WHERE a.username = ?
+            """;
 
         try (Connection conn = createConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -81,10 +174,10 @@ public class DatabaseServiceImpl implements DatabaseService {
         UUID cardId = saveCard((CreatureCard) student.getCard());
 
         String sql = """
-        INSERT INTO student (account_id, username, first_name, last_name, group_id, card_id) 
-        VALUES (?, ?, ?, ?, ?, ?) 
-        RETURNING id
-        """;
+            INSERT INTO student (account_id, username, first_name, last_name, group_id, card_id) 
+            VALUES (?, ?, ?, ?, ?, ?) 
+            RETURNING id
+            """;
 
         try (Connection conn = createConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -174,10 +267,10 @@ public class DatabaseServiceImpl implements DatabaseService {
 
     private UUID saveCard(CreatureCard card) throws SQLException {
         String sql = """
-        INSERT INTO card (name, mana_cost, card_type, set_title, oracle_text, power, toughness, abilities) 
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb) 
-        RETURNING id
-        """;
+            INSERT INTO card (name, mana_cost, card_type, set_title, oracle_text, power, toughness, abilities) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb) 
+            RETURNING id
+            """;
 
         try (Connection conn = createConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
