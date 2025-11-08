@@ -30,7 +30,7 @@ public class GameEngineImpl implements GameEngine {
 
         while (running) {
             displayMainMenu();
-            int choice = 6;//getUserChoice();
+            int choice = getUserChoice();
 
             switch (choice) {
                 case 1 -> startLocalTournament();
@@ -232,7 +232,7 @@ public class GameEngineImpl implements GameEngine {
             displayContext.displayText("3. Найти игрока по UUID");
             displayContext.displayText("Ваш выбор: ");
 
-            int choice = 1; //getUserChoice();
+            int choice = getUserChoice();
 
             switch (choice) {
                 case 1 -> savePlayerToDatabase(dbService);
@@ -253,7 +253,7 @@ public class GameEngineImpl implements GameEngine {
         displayContext.displayText("\n--- Сохранение игрока в БД ---");
 
         displayContext.displayText("Имя файла игрока для загрузки: ");
-        String filename = "Daniil.txt"; //scanner.nextLine().trim();
+        String filename = scanner.nextLine().trim();
 
         Student player = gameIO.playerLoad(filename);
         if (player == null) {
@@ -262,14 +262,14 @@ public class GameEngineImpl implements GameEngine {
         }
 
         displayContext.displayText("Username для игрока: ");
-        String username = "Daniil"; //scanner.nextLine().trim();
+        String username = scanner.nextLine().trim();
         player.setUsername(username);
 
         displayContext.displayText("Email для аккаунта: ");
-        String email = "ilyushin.d.d@edu.mirea.ru"; //scanner.nextLine().trim();
+        String email = scanner.nextLine().trim();
 
         displayContext.displayText("Хэшированный пароль (используйте https://bcrypt-generator.com с rounds=12): ");
-        String password = "$2a$12$bYwYu0xM3cHIqJjITuez2u75UZybHtuDNL1NHQKk6CtsAoxjv.LWy"; //scanner.nextLine().trim();
+        String password = scanner.nextLine().trim();
 
         UUID playerId = dbService.sendStudent(player, email, password);
         if (playerId != null) {

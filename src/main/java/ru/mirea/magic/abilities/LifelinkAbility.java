@@ -10,13 +10,15 @@ public class LifelinkAbility extends Ability {
     }
 
     @Override
-    public void resolve(CreatureCard source, CreatureCard target) {
-        int power = source.getPower();
-        source.changeToughness(power);
+    public void resolve(CreatureCard target, CreatureCard damager) {
+        if (target.hasAbility(FlyingAbility.class)) {
+            return;
+        }
+        damager.changeToughness(damager.getPower());
     }
 
     @Override
     public void resolve(CreatureCard target) {
-
+        target.changeToughness(target.getPower() + target.getToughness());
     }
 }
