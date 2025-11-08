@@ -31,7 +31,16 @@ public class BattleSystemImpl implements BattleSystem {
     public Student startBattle() {
         List<CreatureCard> cards = new ArrayList<>(this.players.values());
 
-        while(this.battleContext.checkToughnessPhase(cards) == null) {
+        int round = 1;
+
+        while(cards.get(0).getToughness() > 0 && cards.get(1).getToughness() > 0) {
+
+            System.out.printf("⚔️ Раунд %d: %s (%d/%d) vs %s (%d/%d)%n",
+                round++,
+                cards.get(0).getName(), cards.get(0).getPower(), cards.get(0).getToughness(),
+                cards.get(1).getName(), cards.get(1).getPower(), cards.get(1).getToughness()
+            );
+
             this.battleContext.resolveFirstStrikeAbilityPhase(cards);
             this.battleContext.dealDamagePhase((Attacker)cards.get(0), cards.get(1));
             this.battleContext.resolveAfterDealDamageAbilityPhase(cards.get(0), cards.get(1));

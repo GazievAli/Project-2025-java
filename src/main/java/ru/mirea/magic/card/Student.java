@@ -9,6 +9,8 @@ public class Student implements Serializable {
 
     private final String group;
 
+    private String username;
+
     private Card card;
 
     public String getLastName() {
@@ -46,6 +48,10 @@ public class Student implements Serializable {
                 ", group='" + group + '\'' +
                 ", card=" + card +
                 '}';
+    }
+
+    public String getUsername() {
+        return username;
     }
 
     // --! add Serialize

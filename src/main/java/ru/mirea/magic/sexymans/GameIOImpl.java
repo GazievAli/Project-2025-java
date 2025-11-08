@@ -22,10 +22,26 @@ public class GameIOImpl implements GameIO {
 
     @Override
     public void cardExport(CreatureCard creatureCard) throws IOException {
-        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(creatureCard.getName() + ".crd"))) {
+        // sanitize name
+        String safeName = creatureCard.getName();
+        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(safeName + ".crd"))) {
             oos.writeObject(creatureCard);
         }
     }
+
+    @Override
+    public CreatureCard cardImport(String cardFileName) throws IOException {
+        InputStream is = getClass().getClassLoader().getResourceAsStream(cardFileName + ".txt");
+        if (is == null) throw new FileNotFoundException(cardFileName + ".txt not found in resources");
+        try (ObjectInputStream ois = new ObjectInputStream(is)) {
+            Object obj = ois.readObject();
+            if (!(obj instanceof CreatureCard)) throw new IOException("File does not contain CreatureCard");
+            return (CreatureCard) obj;
+        } catch (ClassNotFoundException e) {
+            throw new IOException("CreatureCard class not found", e);
+        }
+    }
+
 
     @Override
     public ResourceBundle resourceLoad(String resourceName) {
@@ -148,19 +164,6 @@ public class GameIOImpl implements GameIO {
         } catch (Exception e) {
             System.err.println("Ошибка загрузки игрока: " + e.getMessage());
             return null;
-        }
-    }
-
-    @Override
-    public CreatureCard cardImport(String cardFileName) throws IOException {
-        try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(cardFileName + ".txt"))) {
-            Object obj = ois.readObject();
-            if (!(obj instanceof CreatureCard)) {
-                throw new IOException("Файл не содержит объект CreatureCard");
-            }
-            return (CreatureCard) obj;
-        } catch (ClassNotFoundException e) {
-            throw new IOException("Класс CreatureCard не найден", e);
         }
     }
 }

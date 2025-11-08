@@ -23,6 +23,7 @@ public class GameEngineImpl implements GameEngine {
     @Override
     public void startGameLoop() throws IOException {
         // Реализация игрового цикла
+        return;
     }
 
     @Override

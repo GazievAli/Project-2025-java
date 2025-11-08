@@ -22,23 +22,21 @@ public class BattleContextImpl implements BattleContext {
 
     @Override
     public CreatureCard checkToughnessPhase(List<CreatureCard> cardList) {
-        CreatureCard aliveCard = null;
-        boolean isDead = false;
+        if (cardList == null || cardList.isEmpty()) return null;
 
-        for(CreatureCard card : cardList) {
-            if (card.getToughness() <= 0) {
-                isDead = true;
-            } else {
-                aliveCard = card;
+        int aliveCount = 0;
+        CreatureCard lastAlive = null;
+
+        for (CreatureCard card : cardList) {
+            if (card.getToughness() > 0) {
+                aliveCount++;
+                lastAlive = card;
             }
         }
 
-        if (isDead) {
-            return aliveCard;
-        } else {
-            return null;
-        }
+        return (aliveCount == 1) ? lastAlive : null;
     }
+
 
     @Override
     public void resolveFirstStrikeAbilityPhase(List<CreatureCard> creatures) {
