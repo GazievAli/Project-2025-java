@@ -22,43 +22,42 @@ public class TournamentComponentImpl implements TournamentComponent {
         }
         return nextRound(new ArrayList<>(players), 1);
     }
-
+    
     private Student nextRound(List<Student> players, int roundNumber) {
         System.out.println("Старт раунда " + roundNumber + ", игроков: " + players.size());
 
-        Map<Student, Student> opponents = pairPlayers(players);
+        if (players.size() == 1) {
+            return players.getFirst();
+        }
 
+        Map<Student, Student> opponents = pairPlayers(players);
         ExecutorService executorService = Executors.newCachedThreadPool();
-        List<Future<Student>> matches = new ArrayList<>();
+        List<Future<Map.Entry<Student, Student>>> matches = new ArrayList<>();
 
         Iterator<Map.Entry<Student, Student>> iterator = opponents.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<Student, Student> pair = iterator.next();
             Student p1 = pair.getKey();
             Student p2 = pair.getValue();
-            Future<Student> match = executorService.submit(() -> {
-                try {
-                    battleSystem.prepareMatch(p1, p2);
-                    Student s = battleSystem.startBattle();
-                    return s;
-                } catch (Exception e) {
-                    e.printStackTrace();
-                    return null;
-                } finally {
-                    // если BattleSystem использует ThreadLocal, он должен очищать внутри startBattle();
-                }
+            
+            Future<Map.Entry<Student, Student>> match = executorService.submit(() -> {
+                battleSystem.prepareMatch(p1, p2);
+                Student winner = battleSystem.startBattle();
+                
+                // Если ничья (null) - случайно выбираем победителя или берём первого
+                Student actualWinner = winner != null ? winner : p1;
+                return Map.entry(pair.getKey(), actualWinner);
             });
             matches.add(match);
         }
 
-        // Запрет на добавление новых тасков
         executorService.shutdown();
 
         LinkedList<Student> roundWinners = new LinkedList<>();
-        for (Future<Student> f : matches) {
+        for (Future<Map.Entry<Student, Student>> f : matches) {
             try {
-                Student w = f.get();
-                if (w != null) roundWinners.add(w);
+                Map.Entry<Student, Student> result = f.get();
+                roundWinners.add(result.getValue());
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (ExecutionException e) {
@@ -66,12 +65,10 @@ public class TournamentComponentImpl implements TournamentComponent {
             }
         }
 
-        if (roundWinners.size() > 1) {
-            return nextRound(roundWinners, roundNumber + 1);
-        }
-
-        return roundWinners.isEmpty() ? null : roundWinners.getFirst();
+        // Рекурсивно проводим следующий раунд
+        return nextRound(roundWinners, roundNumber + 1);
     }
+
 
     private Map<Student, Student> pairPlayers(List<Student> players) {
         Map<Student, Student> opponents = new LinkedHashMap<>();

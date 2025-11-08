@@ -78,6 +78,7 @@ public class GameLogicTest {
                     Class<?> aKey = anInterface != null ? anInterface : aClass;
 
                     System.out.printf("🔄Инициализация компонента %s%n", aKey.getSimpleName());
+                    System.out.printf("🔄Инициализация класса %s%n", aClass.getName());
 
                     Object componentInstance = factory.createComponent(aClass);
 
@@ -451,9 +452,12 @@ public class GameLogicTest {
                 Assertions.assertTrue(groups.contains(studentGroup), "❌Группа игрока должна совпадать с существующей");
 
                 Assertions.assertNotNull(student.getCard(),"❌ Метод получения игрока из базы должен загружать и его карту" );
-
             }
+            
+            databaseService.close();
+
         }
         System.out.println("✅Проверка uuids пройдена");
+
     }
 }

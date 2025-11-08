@@ -107,7 +107,7 @@ public class StructureClassTest {
     @Order(3)
     @DisplayName("3 Проверка содержания классов")
     void classInsideIsCorrect() {
-        System.out.println(">>Проверка содержания классов<<");
+        System.out.println(">>Проверка содержания классов<<"); //std/in stream corrupted
 
         checkFields();
 

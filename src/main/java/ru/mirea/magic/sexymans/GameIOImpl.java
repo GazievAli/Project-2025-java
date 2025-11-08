@@ -1,169 +1,272 @@
 package ru.mirea.magic.sexymans;
 
-import java.io.*;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Paths;
-import java.util.List;
-import java.util.Map;
-import java.util.ResourceBundle;
-import java.util.stream.Collectors;
-
 import ru.mirea.magic.abilities.*;
-import ru.mirea.magic.card.Ability;
-import ru.mirea.magic.card.CardType;
-import ru.mirea.magic.card.CreatureCard;
-import ru.mirea.magic.card.ManaCost;
-import ru.mirea.magic.card.Student;
-import ru.mirea.magic.card.SuperType;
+import ru.mirea.magic.card.*;
+import ru.mirea.magic.gamelogic.GameDisplayContext;
 import ru.mirea.magic.gamelogic.GameIO;
 
+import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.*;
+
 public class GameIOImpl implements GameIO {
+    private final GameDisplayContext displayContext = new ConsoleDisplayContext();
+    // Хэш-таблица со способностями
+    static Map<String, Ability> abilitiesMap = new HashMap<>();
 
-    @Override
-    public void cardExport(CreatureCard creatureCard) throws IOException {
-        // sanitize name
-        String safeName = creatureCard.getName();
-        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(safeName + ".crd"))) {
-            oos.writeObject(creatureCard);
-        }
+    static {
+        abilitiesMap.put("deathtouch", new DeathtouchAbility("deathtouch"));
+        abilitiesMap.put("first strike", new FirstStrikeAbility("first strike"));
+        abilitiesMap.put("flying", new FlyingAbility("flying"));
+        abilitiesMap.put("haste", new HasteAbility("haste"));
+        abilitiesMap.put("lifelink", new LifelinkAbility("lifelink"));
+        abilitiesMap.put("trample", new TrampleAbility("trample"));
+        abilitiesMap.put("vigilance", new VigilanceAbility("vigilance"));
     }
 
-    @Override
-    public CreatureCard cardImport(String cardFileName) throws IOException {
-        InputStream is = getClass().getClassLoader().getResourceAsStream(cardFileName + ".txt");
-        if (is == null) throw new FileNotFoundException(cardFileName + ".txt not found in resources");
-        try (ObjectInputStream ois = new ObjectInputStream(is)) {
-            Object obj = ois.readObject();
-            if (!(obj instanceof CreatureCard)) throw new IOException("File does not contain CreatureCard");
-            return (CreatureCard) obj;
-        } catch (ClassNotFoundException e) {
-            throw new IOException("CreatureCard class not found", e);
-        }
-    }
+    private ManaCost parseManaCost(String manaCostStr) {
+        String cleanMana = manaCostStr.replace("{", "").replace("}", "");
+        int genericMana = 0;
+        Map<ManaType, Integer> coloredMana = new HashMap<>();
 
-
-    @Override
-    public ResourceBundle resourceLoad(String resourceName) {
-        return null;
-    }
-    @Override
-    public CreatureCard cardLoad(String pathToCardFile) {
-        String fullPath = pathToCardFile;
-        // Если путь не заканчивается на ".txt", добавляем
-        if (!fullPath.endsWith(".txt")) {
-            fullPath += ".txt";
-        }
-        try {
-            List<String> lines = Files.readAllLines(Paths.get(fullPath), StandardCharsets.UTF_8);
-
-            if (lines.size() < 7) {
-                throw new IllegalArgumentException("Файл карты должен содержать минимум 7 строк");
+        for (int i = 0; i < cleanMana.length(); i++) {
+            char symbol = cleanMana.charAt(i);
+            if (Character.isDigit(symbol)) {
+                genericMana = Character.getNumericValue(symbol);
+            } else {
+                ManaType manaType = symbolToManaType(symbol);
+                coloredMana.put(manaType, coloredMana.getOrDefault(manaType, 0) + 1);
             }
+        }
 
-            String cardName = lines.get(0);
-            String manaCostLine = lines.get(1);
-            String cardTypeLine = lines.get(2);
-            String abilitiesLine = lines.get(3);
-            String cardText = lines.get(4);
-            String forceToughnessLine = lines.get(5);
-            String cardSet = lines.get(6);
+        ManaCost manaCost = new ManaCost(genericMana);
+        for (Map.Entry<ManaType, Integer> entry : coloredMana.entrySet()) {
+            manaCost.addColoredMana(entry.getKey(), entry.getValue());
+        }
+        return manaCost;
+    }
 
-            List<Ability> abilitiesList = parseAbilities(abilitiesLine);
-            Map<Class<? extends Ability>, Ability> abilities = abilitiesList.stream()
-                    .collect(Collectors.toMap(Ability::getClass, a -> a));
-
-            ManaCost manaCost = parseManaCost(manaCostLine);
-            CardType cardType = parseCardType(cardTypeLine);
-
-            int cardForce = 0;
-            int cardToughness = 0;
-            String[] ft = forceToughnessLine.split("/");
-            if (ft.length == 2) {
-                cardForce = Integer.parseInt(ft[0].trim());
-                cardToughness = Integer.parseInt(ft[1].trim());
-            }
-
-            return new CreatureCard(cardName, manaCost, cardType, cardText, cardText, cardForce, cardToughness, abilities);
-
-        } catch (Exception e) {
-            System.err.println("Ошибка загрузки карты: " + e.getMessage());
-            return null;
+    private ManaType symbolToManaType(char symbol) {
+        switch (Character.toUpperCase(symbol)) {
+            case 'W': return ManaType.WHITE;
+            case 'U': return ManaType.BLUE;
+            case 'B': return ManaType.BLACK;
+            case 'R': return ManaType.RED;
+            case 'G': return ManaType.GREEN;
+            default: return ManaType.COLORLESS;
         }
     }
 
-    private CardType parseCardType(String cardTypeLine) {
-        // Минимальная реализация для примера
-        if (cardTypeLine == null || cardTypeLine.isEmpty()) {
-            return new CardType(SuperType.NONE, "", "");
-        }
+    private CardType parseCardType(String typeLine) {
         SuperType superType = SuperType.NONE;
-        if (cardTypeLine.contains("Legendary")) superType = SuperType.LEGENDARY;
-        else if (cardTypeLine.contains("Basic")) superType = SuperType.BASIC;
-        // Можно добавить парсинг типа и подтипа
-        String type = cardTypeLine.split(" ")[0];
-        String subType = "";
-        if (cardTypeLine.contains("—")) {
-            String[] parts = cardTypeLine.split("—");
-            if (parts.length > 1) {
-                subType = parts[1].trim();
+        String typeLineLower = typeLine.toLowerCase();
+
+        // Проверяем супертипы
+        for (SuperType st : SuperType.values()) {
+            if (typeLineLower.contains(st.name().toLowerCase())) {
+                superType = st;
+                break;
             }
         }
-        return new CardType(superType, type.trim(), subType);
+
+        // Разбираем основной тип и подтип
+        String[] parts = typeLine.split("—");
+        String mainType = parts[0].trim();
+        String subType = parts.length > 1 ? parts[1].trim() : "";
+
+        return new CardType(superType, mainType, subType);
     }
 
-    private ManaCost parseManaCost(String manaCostLine) {
-        // Простая заглушка
-        return new ManaCost(0);
+    // Временно добавьте этот метод для тестирования
+    public void debugCardLoad() {
+        CreatureCard card = cardLoad("d-avenant.txt");
+        if (card != null) {
+            System.out.println("DEBUG SUCCESS: " + card);
+            System.out.println("Power: " + card.getPower() + ", Toughness: " + card.getToughness());
+            System.out.println("Abilities: " + card.getAbilities());
+        } else {
+            System.out.println("DEBUG FAILED: card is null");
+        }
     }
 
-    private List<Ability> parseAbilities(String abilitiesLine) {
-        List<Ability> abilities = new java.util.ArrayList<>();
-        if (abilitiesLine != null && !abilitiesLine.trim().isEmpty() && !abilitiesLine.equalsIgnoreCase("Нет") && !abilitiesLine.equalsIgnoreCase("None")) {
-            String[] abilityArray = abilitiesLine.split("\\]\\[");
-            for(String abilityStr : abilityArray) {
-                String cleanAbility = abilityStr.replace("[", "").replace("]", "").trim();
-                if (!cleanAbility.isEmpty()) {
-                    Ability ability = stringToConstructor(cleanAbility);
-                    if (ability != null) {
-                        abilities.add(ability);
-                    }
-                }
+    private Map<Class<? extends Ability>, Ability> parseAbilities(String abilitiesLine) {
+        if (abilitiesLine.isEmpty() || abilitiesLine.equals("-") || abilitiesLine.equalsIgnoreCase("none")) {
+            return new HashMap<>();
+        }
+
+        Map<Class<? extends Ability>, Ability> abilities = new HashMap<>();
+
+        // Убираем лишние пробелы и разбиваем по запятым
+        String cleanLine = abilitiesLine.trim();
+        String[] abilityNames = cleanLine.split("\\s*,\\s*");
+
+        for (String abilityName : abilityNames) {
+            String cleanName = abilityName.trim().toLowerCase();
+            Ability ability = abilitiesMap.get(cleanName);
+
+            if (ability != null) {
+                abilities.put(ability.getClass(), ability);
+            } else {
+                System.out.println("DEBUG: Ability not found: '" + cleanName + "'");
             }
         }
         return abilities;
     }
 
-    private Ability stringToConstructor(String value) {
-        return switch (value.toLowerCase()) {
-            case "deathtouch" -> new DeathtouchAbility("deathtouch");
-            case "firststrike" -> new FirstStrikeAbility("firststrike");
-            case "flying" -> new FlyingAbility("flying");
-            case "haste" -> new HasteAbility("haste");
-            case "lifelink" -> new LifelinkAbility("lifelink");
-            case "trample" -> new TrampleAbility("trample");
-            case "vigilance" -> new VigilanceAbility("vigilance");
-            default -> null;
-        };
+    @Override
+    public ResourceBundle resourceLoad(String resourceName) {
+        try {
+            return ResourceBundle.getBundle(resourceName);
+        } catch (MissingResourceException e) {
+            displayContext.displayText("Ошибка загрузки ресурса: " + resourceName);
+            return null;
+        }
     }
 
     @Override
-    public Student playerLoad(String pathToPlayerFile) {
-        try {
-            List<String> lines = Files.readAllLines(Paths.get(pathToPlayerFile), StandardCharsets.UTF_8);
-            if (lines.size() < 4) {
-                throw new IllegalArgumentException("Файл игрока должен содержать 4 строки");
-            }
-            String firstName = lines.get(0);
-            String lastName = lines.get(1);
-            String group = lines.get(2);
-            String cardFilePath = lines.get(3); // путь к карте берём целиком из файла
+    public Student playerLoad(String playerName) {
+        String fileName = playerName;
+        File playerFile = new File(fileName);
 
-            CreatureCard cardInfo = cardLoad(cardFilePath); // загружаем карту по полному пути
-            return new Student(firstName, lastName, group, cardInfo);
-        } catch (Exception e) {
-            System.err.println("Ошибка загрузки игрока: " + e.getMessage());
+        if (!playerFile.exists() || !playerFile.canRead()) {
+            displayContext.displayText("Файл игрока не найден: " + fileName);
             return null;
+        }
+
+        try {
+            List<String> playerData = Files.readAllLines(Paths.get(fileName));
+
+            if (playerData.size() < 4) {
+                displayContext.displayText("Неверный формат файла игрока: " + fileName);
+                return null;
+            }
+
+            String firstName = playerData.get(0).trim();
+            String lastName = playerData.get(1).trim();
+            String group = playerData.get(2).trim();
+            String cardName = playerData.get(3).trim();
+
+            CreatureCard card = cardLoad(cardName + ".txt");
+            if (card == null) {
+                displayContext.displayText("Не удалось загрузить карту: " + cardName);
+                return null;
+            }
+
+            return new Student(firstName, lastName, group, card);
+
+        } catch (IOException e) {
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+    @Override
+    public CreatureCard cardLoad(String pathToCardFile) {
+        File cardFile = new File(pathToCardFile);
+
+        if (!cardFile.exists() || !cardFile.canRead()) {
+            displayContext.displayText("Файл карты не найден: " + pathToCardFile);
+            return null;
+        }
+
+        try {
+            List<String> lines = Files.readAllLines(Paths.get(pathToCardFile));
+
+            if (lines.size() < 6) { // Минимум 6 строк нужно
+                displayContext.displayText("Неверный формат файла карты: " + pathToCardFile);
+                return null;
+            }
+
+            String name = lines.get(0).trim();
+            String manaCostStr = lines.get(1).trim();
+            String typeLine = lines.get(2).trim();
+            String abilitiesStr = lines.get(3).trim();
+            String separatorLine = lines.get(4).trim(); // это строка с "-"
+            String ptStr = lines.get(5).trim(); // сила/защита на 5-й строке!
+            String setCode = lines.size() > 6 ? lines.get(6).trim() : "";
+            String oracleText = lines.size() > 7 ? lines.get(7).trim() : "";
+
+            // ДЕБАГ: выведем что парсим
+            System.out.println("DEBUG PARSING:");
+            System.out.println("Name: " + name);
+            System.out.println("ManaCost: " + manaCostStr);
+            System.out.println("Type: " + typeLine);
+            System.out.println("Abilities: " + abilitiesStr);
+            System.out.println("PT: " + ptStr);
+            System.out.println("Set: " + setCode);
+
+            ManaCost manaCost = parseManaCost(manaCostStr);
+            CardType cardType = parseCardType(typeLine);
+            Map<Class<? extends Ability>, Ability> abilities = parseAbilities(abilitiesStr);
+
+            String[] pt = ptStr.split("/");
+            if (pt.length != 2) {
+                displayContext.displayText("Неверный формат силы/выносливости: " + ptStr);
+                return null;
+            }
+
+            int power = Integer.parseInt(pt[0].trim());
+            int toughness = Integer.parseInt(pt[1].trim());
+
+            CreatureCard card = new CreatureCard(
+                    name,
+                    manaCost,
+                    cardType,
+                    setCode,
+                    oracleText,
+                    power,
+                    toughness,
+                    abilities
+            );
+
+            System.out.println("DEBUG CREATED CARD: " + card);
+            return card;
+
+        } catch (IOException e) {
+            displayContext.displayText("Ошибка чтения файла карты: " + e.getMessage());
+            return null;
+        } catch (NumberFormatException e) {
+            displayContext.displayText("Неверный числовой формат: " + e.getMessage());
+            return null;
+        } catch (Exception e) {
+            displayContext.displayText("Общая ошибка при создании карты: " + e.getMessage());
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+    @Override
+    public CreatureCard cardImport(String cardName) throws IOException {
+        String fileName = cardName + ".crd";
+        File file = new File(fileName);
+
+        if (!file.exists() || !file.canRead()) {
+            throw new IOException("Файл карты не найден: " + fileName);
+        }
+        try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(fileName))) {
+            Object obj = ois.readObject();
+            if (obj instanceof CreatureCard card) {
+                displayContext.displayText("Карта '" + card.getName() + "' успешно импортирована из файла: " + fileName);
+                return card;
+            } else {
+                throw new IOException("Файл не содержит CreatureCard!");
+            }
+        } catch (ClassNotFoundException e) {
+            throw new IOException("Класс CreatureCard не найден: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public void cardExport(CreatureCard creatureCard) throws IOException {
+        if (creatureCard == null) {
+            throw new IllegalArgumentException("CreatureCard is null");
+        }
+        // Имя файла: <имя_существа>.crd
+        String fileName = creatureCard.getName() + ".crd";
+        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(fileName))) {
+            oos.writeObject(creatureCard);
+            displayContext.displayText("Карта '" + creatureCard.getName() + "' экспортирована в файл: " + fileName);
         }
     }
 }

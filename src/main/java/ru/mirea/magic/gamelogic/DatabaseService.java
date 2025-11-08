@@ -13,4 +13,6 @@ public interface DatabaseService {
 
     UUID saveStudent(Student student) throws SQLException;
 
+    void close();
+
 }
