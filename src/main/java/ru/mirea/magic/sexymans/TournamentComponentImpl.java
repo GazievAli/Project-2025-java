@@ -22,63 +22,88 @@ public class TournamentComponentImpl implements TournamentComponent {
         }
         return nextRound(new ArrayList<>(players), 1);
     }
-    
+
     private Student nextRound(List<Student> players, int roundNumber) {
         System.out.println("Старт раунда " + roundNumber + ", игроков: " + players.size());
 
         if (players.size() == 1) {
-            return players.getFirst();
+            Student winner = players.getFirst();
+            System.out.println("Турнир завершен! Победитель: " + winner);
+            return winner;
         }
 
-        Map<Student, Student> opponents = pairPlayers(players);
+        List<Map.Entry<Student, Student>> pairs = pairPlayers(players);
         ExecutorService executorService = Executors.newCachedThreadPool();
-        List<Future<Map.Entry<Student, Student>>> matches = new ArrayList<>();
+        List<Future<Student>> matches = new ArrayList<>();
 
-        Iterator<Map.Entry<Student, Student>> iterator = opponents.entrySet().iterator();
-        while (iterator.hasNext()) {
-            Map.Entry<Student, Student> pair = iterator.next();
-            Student p1 = pair.getKey();
-            Student p2 = pair.getValue();
-            
-            Future<Map.Entry<Student, Student>> match = executorService.submit(() -> {
+        // Запускаем все матчи параллельно
+        for (Map.Entry<Student, Student> pair : pairs) {
+            Future<Student> match = executorService.submit(() -> {
+                Student p1 = pair.getKey();
+                Student p2 = pair.getValue();
+
                 battleSystem.prepareMatch(p1, p2);
                 Student winner = battleSystem.startBattle();
-                
-                // Если ничья (null) - случайно выбираем победителя или берём первого
-                Student actualWinner = winner != null ? winner : p1;
-                return Map.entry(pair.getKey(), actualWinner);
+
+                // Если ничья (null) - случайно выбираем победителя
+                Student actualWinner = winner != null ? winner :
+                        (ThreadLocalRandom.current().nextBoolean() ? p1 : p2);
+
+                System.out.println("Матч: " + p1 + " vs " + p2 + " -> Победитель: " + actualWinner);
+                return actualWinner;
             });
             matches.add(match);
         }
 
         executorService.shutdown();
 
-        LinkedList<Student> roundWinners = new LinkedList<>();
-        for (Future<Map.Entry<Student, Student>> f : matches) {
+        // Ждем завершения всех матчей
+        try {
+            if (!executorService.awaitTermination(1, TimeUnit.MINUTES)) {
+                executorService.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            executorService.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+
+        // Собираем победителей
+        List<Student> roundWinners = new ArrayList<>();
+        for (Future<Student> future : matches) {
             try {
-                Map.Entry<Student, Student> result = f.get();
-                roundWinners.add(result.getValue());
+                Student winner = future.get();
+                roundWinners.add(winner);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+                throw new RuntimeException("Tournament interrupted", e);
             } catch (ExecutionException e) {
-                e.printStackTrace();
+                Throwable cause = e.getCause();
+                if (cause instanceof RuntimeException) {
+                    throw (RuntimeException) cause;
+                }
+                throw new RuntimeException("Match execution failed", cause);
             }
         }
+
+        System.out.println("Раунд " + roundNumber + " завершен. Победителей: " + roundWinners.size());
 
         // Рекурсивно проводим следующий раунд
         return nextRound(roundWinners, roundNumber + 1);
     }
 
+    private List<Map.Entry<Student, Student>> pairPlayers(List<Student> players) {
+        List<Map.Entry<Student, Student>> pairs = new ArrayList<>();
+        Collections.shuffle(players); // Перемешиваем для случайности
 
-    private Map<Student, Student> pairPlayers(List<Student> players) {
-        Map<Student, Student> opponents = new LinkedHashMap<>();
         for (int i = 0; i < players.size(); i += 2) {
-            Student p1 = players.get(i);
-            Student p2 = players.get(i + 1);
-            if (!opponents.containsKey(p1)) {
-                opponents.put(p1, p2);
+            if (i + 1 < players.size()) {
+                Student p1 = players.get(i);
+                Student p2 = players.get(i + 1);
+                pairs.add(Map.entry(p1, p2));
             }
         }
-        return opponents;
+
+        System.out.println("Создано пар: " + pairs.size());
+        return pairs;
     }
 }

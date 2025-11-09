@@ -1,0 +1,7 @@
+Azra Smokeshaper
+{3}{B}
+Creature — Azra Ninja
+Vigilance
+When this creature enters, target creature you control gains indestructible until end of turn.
+3/3
+MH1
