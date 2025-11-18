@@ -1,6 +1,8 @@
 package ru.mirea.magic.card;
 
-public class CardType {
+import java.io.Serializable;
+
+public class CardType implements Serializable {
     private SuperType superType;
 
     private String type;

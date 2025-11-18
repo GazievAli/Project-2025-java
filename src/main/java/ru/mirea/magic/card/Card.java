@@ -1,6 +1,8 @@
 package ru.mirea.magic.card;
 
-public abstract class Card {
+import java.io.Serializable;
+
+public abstract class Card implements Serializable {
     private String name;
 
     private ManaCost manaCost;

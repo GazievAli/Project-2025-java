@@ -1,11 +1,15 @@
 package ru.mirea.magic.card;
 
-public class Student {
+import java.io.Serializable;
+
+public class Student implements Serializable {
     private final String lastName;
 
     private final String firstName;
 
     private final String group;
+
+    private String username;
 
     private Card card;
 
@@ -45,4 +49,15 @@ public class Student {
                 ", card=" + card +
                 '}';
     }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    // --! add Serialize
+
 }

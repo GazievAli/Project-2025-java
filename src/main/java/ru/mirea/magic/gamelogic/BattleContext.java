@@ -40,4 +40,19 @@ public interface BattleContext {
      */
     CreatureCard checkToughnessPhase(List<CreatureCard> cardList);
 
+    /**
+     * Активация способности "первый удар". В случае, если он присутствует у всех карт или ни у одной, то метод прекращает работу.
+     * Если первый удар присутствует у карты, она активирует способность и атакует все остальные цели.
+     * @param creatures список существ
+     */
+    void resolveFirstStrikeAbilityPhase(List<CreatureCard> creatures);
+
+    /**
+     * Активация способностей после фазы нанесения урона атакующим существом.
+     * В качестве источника передаётся нападающий, а цели - атакуемый.
+     * @param damager атакующее существо, которое нанесло ранее урон
+     * @param target целевое существо
+     */
+    void resolveAfterDealDamageAbilityPhase(CreatureCard damager, CreatureCard target);
+
 }
