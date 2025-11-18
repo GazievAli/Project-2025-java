@@ -1,6 +1,8 @@
 package ru.mirea.magic.card;
 
-public class Student {
+import java.io.Serializable;
+
+public class Student implements Serializable {
     private final String lastName;
 
     private final String firstName;
@@ -45,4 +47,7 @@ public class Student {
                 ", card=" + card +
                 '}';
     }
+
+    // --! add Serialize
+
 }

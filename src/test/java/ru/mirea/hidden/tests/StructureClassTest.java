@@ -29,7 +29,7 @@ public class StructureClassTest {
             "CreatureCard", new String[]{"power", "toughness", "abilities"},
             "CardType", new String[]{"superType", "type", "subType"},
             "ManaCost", new String[]{"genericMana", "coloredMana"},
-            "Student", new String[]{"lastName", "firstName", "group", "card"}
+            "Student", new String[]{"username","lastName", "firstName", "group", "card"}
     ));
 
     private static Map<String, Map<String, Class<?>[]>> requiredImplMethods;
